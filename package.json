@@ -1,0 +1,19 @@
+{
+  "name": "facturacion-dias-habiles",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "server": "json-server --watch db.json --port 3001",
+    "demo": "node src/main.js",
+    "test": "node --test",
+    "build:workflow": "node scripts/generar-workflow.js",
+    "panel": "node panel/server.js"
+  },
+  "devDependencies": {
+    "json-server": "0.17.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

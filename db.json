@@ -1,0 +1,109 @@
+{
+  "facturas": [
+    {
+      "id": 1,
+      "cliente": "Cliente vencido",
+      "fechaEmision": "2026-08-01",
+      "plazoDiasHabiles": 15,
+      "monto": 450,
+      "estado": "vencida",
+      "fechaVencimiento": "2026-08-21",
+      "fechaEvaluacion": "2026-10-19",
+      "paisCalendario": "US"
+    },
+    {
+      "id": 2,
+      "cliente": "Cliente vigente",
+      "fechaEmision": "2026-10-19",
+      "plazoDiasHabiles": 15,
+      "monto": 900,
+      "estado": "pendiente",
+      "fechaVencimiento": "2026-11-09",
+      "fechaEvaluacion": "2026-10-19",
+      "paisCalendario": "US"
+    },
+    {
+      "id": 3,
+      "cliente": "Cruza Navidad",
+      "fechaEmision": "2026-12-24",
+      "plazoDiasHabiles": 3,
+      "monto": 300,
+      "estado": "pendiente",
+      "fechaVencimiento": "2026-12-30",
+      "fechaEvaluacion": "2026-10-19",
+      "paisCalendario": "US"
+    },
+    {
+      "id": 4,
+      "cliente": "Cruza de año",
+      "fechaEmision": "2026-12-30",
+      "plazoDiasHabiles": 3,
+      "monto": 150,
+      "estado": "pendiente",
+      "fechaVencimiento": "2027-01-05",
+      "fechaEvaluacion": "2026-10-19",
+      "paisCalendario": "US"
+    },
+    {
+      "id": 5,
+      "cliente": "Error de fecha",
+      "fechaEmision": "2026-02-30",
+      "plazoDiasHabiles": 15,
+      "monto": 100,
+      "estado": "pendiente"
+    },
+    {
+      "id": 6,
+      "cliente": "Factura pagada",
+      "fechaEmision": "2026-01-01",
+      "plazoDiasHabiles": 15,
+      "monto": 100,
+      "estado": "pagada"
+    }
+  ],
+  "incidencias": [
+    {
+      "tipo": "incidencia",
+      "facturaId": 5,
+      "fecha": "2026-10-19",
+      "mensaje": "Fecha inexistente: 2026-02-30",
+      "id": 1
+    },
+    {
+      "tipo": "incidencia",
+      "facturaId": 5,
+      "fecha": "2026-10-19",
+      "mensaje": "Fecha inexistente: 2026-02-30",
+      "id": 2
+    },
+    {
+      "tipo": "incidencia",
+      "facturaId": 5,
+      "fecha": "2026-10-19",
+      "mensaje": "Fecha inexistente: 2026-02-30",
+      "id": 3
+    },
+    {
+      "tipo": "incidencia",
+      "facturaId": 5,
+      "fecha": "2026-10-19",
+      "mensaje": "Fecha inexistente: 2026-02-30",
+      "id": 4
+    },
+    {
+      "tipo": "incidencia",
+      "facturaId": 5,
+      "fecha": "2026-10-19",
+      "mensaje": "Fecha inexistente: 2026-02-30",
+      "id": 5
+    },
+    {
+      "tipo": "incidencia",
+      "facturaId": 5,
+      "fecha": "2026-10-19",
+      "mensaje": "Fecha inexistente: 2026-02-30",
+      "id": 6
+    }
+  ],
+  "ejecuciones": []
+}

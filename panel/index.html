@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b45">
+  <title>Plazo — Central de facturación</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">p.</span><div><a href="/" class="wordmark">plazo<span>®</span></a><p>Central de facturación</p></div></div>
+    <span class="environment">Laboratorio · Días hábiles</span>
+  </header>
+  <main>
+    <div class="page-heading"><div><p class="eyebrow">CONTROL Y SEGUIMIENTO</p><h1>Tu facturación, en perspectiva.</h1><p class="subtitle">Resultados del workflow, en un solo lugar.</p></div><button id="print" class="button secondary" type="button">Imprimir reporte ↗</button></div>
+    <section class="connection-bar" aria-label="Conexión y actualización">
+      <div><span id="connection" class="connection loading" role="status">Conectando…</span><span class="source">JSON Server · localhost:3001</span></div>
+      <div class="refresh-group"><span id="last-update">Sin actualización exitosa</span><button id="refresh" class="button primary" type="button">↻ Actualizar datos</button></div>
+    </section>
+    <div id="error" class="error" role="alert" hidden></div>
+    <section class="stats" aria-label="Resumen de facturas">
+      <article class="stat"><div class="stat-top"><h2>Total de facturas</h2><span aria-hidden="true">▤</span></div><strong id="total">—</strong><p>Registros en la colección</p></article>
+      <article class="stat pending"><div class="stat-top"><h2>Pendientes</h2><span aria-hidden="true">◷</span></div><strong id="pending">—</strong><p>Estado guardado: pendiente</p></article>
+      <article class="stat overdue"><div class="stat-top"><h2>Vencidas</h2><span aria-hidden="true">!</span></div><strong id="overdue">—</strong><p>Estado guardado: vencida</p></article>
+      <article class="stat paid"><div class="stat-top"><h2>Pagadas</h2><span aria-hidden="true">✓</span></div><strong id="paid">—</strong><p>Estado guardado: pagada</p></article>
+    </section>
+    <section class="card invoices" aria-labelledby="invoices-title" id="invoices" aria-busy="true">
+      <div class="section-heading"><div><h2 id="invoices-title">Facturas</h2><p>Fechas y estados persistidos por el workflow.</p></div><span class="readonly">Solo lectura</span></div>
+      <div class="filters"><div class="search-field"><label for="search">Buscar factura</label><input id="search" type="search" placeholder="Buscar por cliente o ID…" autocomplete="off"></div><div><label for="status">Estado</label><select id="status"><option value="">Todos los estados</option><option value="pendiente">Pendiente</option><option value="vencida">Vencida</option><option value="pagada">Pagada</option></select></div><span id="result-count" role="status">Consultando registros…</span></div>
+      <div class="table-scroll" role="region" aria-label="Tabla de facturas, desplazamiento horizontal" tabindex="0"><table><caption class="sr-only">Resultados de facturación. Los montos se muestran sin moneda porque la colección no la especifica.</caption><thead><tr><th scope="col">ID</th><th scope="col">Cliente</th><th scope="col">Fecha de emisión</th><th scope="col">Plazo hábil</th><th scope="col">Vencimiento</th><th scope="col" class="amount">Monto</th><th scope="col">Estado</th></tr></thead><tbody id="invoice-rows"></tbody></table></div>
+      <p id="table-message" class="empty" role="status">Cargando facturas…</p>
+      <div class="table-note">Fechas en formato AAAA-MM-DD · Montos sin moneda especificada en el origen.</div>
+    </section>
+    <div class="bottom-grid">
+      <section class="card incidents" aria-labelledby="incidents-title"><div class="section-heading"><div><p class="eyebrow">TRAZABILIDAD</p><h2 id="incidents-title">Incidencias <span id="incident-count" class="count">—</span></h2></div><span class="incident-icon" aria-hidden="true">!</span></div><div id="incident-list" aria-live="polite"><p class="empty">Cargando incidencias…</p></div></section>
+      <section class="demo" aria-labelledby="demo-title"><p class="eyebrow">GUÍA DE DEMOSTRACIÓN</p><h2 id="demo-title">Del workflow al resultado.</h2><p>Ejecutar workflow en n8n → Actualizar datos aquí → Verificar resultados</p><ol><li><span>01</span>Ejecutá el workflow en n8n.</li><li><span>02</span>Presioná «Actualizar datos».</li><li><span>03</span>Revisá vencimientos e incidencias.</li></ol><p class="demo-note">n8n procesa. Plazo muestra los resultados.</p></section>
+    </div>
+    <footer><span><b>plazo.</b> Claridad en cada vencimiento.</span><span>Laboratorio de facturación · Consulta mediante GET</span></footer>
+  </main>
+</body>
+</html>

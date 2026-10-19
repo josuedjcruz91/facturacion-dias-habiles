@@ -1,0 +1,417 @@
+{
+  "name": "Facturación con días hábiles y feriados",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "2",
+      "name": "Diario 7 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -160
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3",
+      "name": "Leer facturas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "url": "http://localhost:3001/facturas",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "4",
+      "name": "Preparar calendario",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const r=$input.first().json;\nif(r.error || r.statusCode!==200 || !Array.isArray(r.body)) throw new Error('JSON Server no respondió. Revise npm run server y el puerto 3001.');\nconst facturas=r.body.filter(f=>['pendiente','vencida'].includes(f.estado));\nconst anios=new Set();\nfor(const f of facturas){const y=Number(String(f.fechaEmision).slice(0,4));if(Number.isInteger(y)&&y>=2000&&y<=2100){anios.add(y);anios.add(y+1);}}\nif(!anios.size) anios.add(Number($now.toFormat('yyyy')));\nreturn [...anios].sort().map(anio=>({json:{anio}}));"
+      }
+    },
+    {
+      "id": "5",
+      "name": "Consultar feriados",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "url": "={{ \"https://date.nager.at/api/v3/PublicHolidays/\" + $json.anio + \"/US\" }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6",
+      "name": "Evaluar con clases POO",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Fuente única: el generador copia estas clases literalmente al nodo Code.\nfunction fechaUTC(texto) {\n  if (typeof texto !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(texto)) throw new Error('Fecha debe tener formato YYYY-MM-DD');\n  const d = new Date(texto + 'T00:00:00Z');\n  if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0, 10) !== texto) throw new Error('Fecha inexistente: ' + texto);\n  return d;\n}\nclass CalendarioLaboral {\n  constructor(feriados, anios) {\n    if (!Array.isArray(feriados) || !Array.isArray(anios)) throw new Error('Calendario inválido');\n    this.feriados = new Set(feriados.filter(f => f.global === true && Array.isArray(f.types) && f.types.includes('Public')).map(f => { fechaUTC(f.date); return f.date; }));\n    this.anios = new Set(anios.map(Number));\n  }\n  esHabil(fecha) {\n    const d = fechaUTC(fecha);\n    if (!this.anios.has(d.getUTCFullYear())) throw new Error('Faltan feriados del año ' + d.getUTCFullYear());\n    return ![0, 6].includes(d.getUTCDay()) && !this.feriados.has(fecha);\n  }\n  sumarDiasHabiles(inicio, cantidad) {\n    const d = fechaUTC(inicio);\n    if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 60) throw new Error('Plazo debe ser entero entre 1 y 60');\n    let restantes = cantidad;\n    // La emisión es día cero; el plazo comienza el día siguiente.\n    while (restantes > 0) {\n      d.setUTCDate(d.getUTCDate() + 1);\n      if (this.esHabil(d.toISOString().slice(0, 10))) restantes--;\n    }\n    return d.toISOString().slice(0, 10);\n  }\n}\nclass Factura {\n  constructor(datos) { Object.assign(this, datos); }\n  validar() {\n    if (this.id == null || !this.cliente) throw new Error('Factura sin ID o cliente');\n    fechaUTC(this.fechaEmision);\n    if (!Number.isFinite(this.monto) || this.monto <= 0) throw new Error('Monto debe ser positivo');\n    if (!Number.isInteger(this.plazoDiasHabiles) || this.plazoDiasHabiles < 1 || this.plazoDiasHabiles > 60) throw new Error('Plazo inválido');\n  }\n  calcularVencimiento(calendario) { this.validar(); return calendario.sumarDiasHabiles(this.fechaEmision, this.plazoDiasHabiles); }\n  estaVencida(calendario, hoy) { fechaUTC(hoy); return hoy > this.calcularVencimiento(calendario); }\n  evaluar(calendario, hoy) {\n    if (!['pendiente', 'vencida'].includes(this.estado)) throw new Error('Solo se procesan facturas pendientes o vencidas');\n    return { fechaVencimiento: this.calcularVencimiento(calendario), estado: this.estaVencida(calendario, hoy) ? 'vencida' : 'pendiente', fechaEvaluacion: hoy, paisCalendario: 'US' };\n  }\n}\n\nconst respuestas=$input.all().map(i=>i.json);\nconst anios=$('Preparar calendario').all().map(i=>i.json.anio);\nconst hoy=$now.setZone('America/Costa_Rica').toISODate();\nif(respuestas.some(r=>r.error||r.statusCode!==200||!Array.isArray(r.body)||!r.body.length)) return [{json:{tipo:'incidencia',facturaId:null,fecha:hoy,mensaje:'API de feriados no disponible o respuesta incompleta. No se actualizaron facturas.'}}];\nconst calendario=new CalendarioLaboral(respuestas.flatMap(r=>r.body),anios);\nconst facturas=$('Leer facturas').first().json.body.filter(f=>['pendiente','vencida'].includes(f.estado));\nif(!facturas.length)return [{json:{tipo:'resumen',fecha:hoy,mensaje:'No hay facturas pendientes o vencidas'}}];\nreturn facturas.map(datos=>{try{return {json:{tipo:'actualizar',facturaId:datos.id,...new Factura(datos).evaluar(calendario,hoy)}};}catch(e){return {json:{tipo:'incidencia',facturaId:datos.id,fecha:hoy,mensaje:e.message}};}});"
+      }
+    },
+    {
+      "id": "7",
+      "name": "¿Factura válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "¿Factura válida?",
+              "leftValue": "={{ $json.tipo === \"actualizar\" }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8",
+      "name": "¿Está vencida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "¿Está vencida?",
+              "leftValue": "={{ $json.estado === \"vencida\" }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9",
+      "name": "Marcar vencida",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        -100
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ \"http://localhost:3001/facturas/\" + $json.facturaId }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { estado: $json.estado, fechaVencimiento: $json.fechaVencimiento, fechaEvaluacion: $json.fechaEvaluacion, paisCalendario: $json.paisCalendario } }}",
+        "options": {
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "10",
+      "name": "Actualizar vigente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        100
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ \"http://localhost:3001/facturas/\" + $json.facturaId }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { estado: $json.estado, fechaVencimiento: $json.fechaVencimiento, fechaEvaluacion: $json.fechaEvaluacion, paisCalendario: $json.paisCalendario } }}",
+        "options": {
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "11",
+      "name": "¿Es incidencia?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        330
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "¿Es incidencia?",
+              "leftValue": "={{ $json.tipo === \"incidencia\" }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "12",
+      "name": "Registrar incidencia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3001/incidencias",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "13",
+      "name": "Registrar sin pendientes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        470
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3001/ejecuciones",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 20000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual": {
+      "main": [
+        [
+          {
+            "node": "Leer facturas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Diario 7 AM": {
+      "main": [
+        [
+          {
+            "node": "Leer facturas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer facturas": {
+      "main": [
+        [
+          {
+            "node": "Preparar calendario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar calendario": {
+      "main": [
+        [
+          {
+            "node": "Consultar feriados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar feriados": {
+      "main": [
+        [
+          {
+            "node": "Evaluar con clases POO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar con clases POO": {
+      "main": [
+        [
+          {
+            "node": "¿Factura válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Factura válida?": {
+      "main": [
+        [
+          {
+            "node": "¿Está vencida?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Es incidencia?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Está vencida?": {
+      "main": [
+        [
+          {
+            "node": "Marcar vencida",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Actualizar vigente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es incidencia?": {
+      "main": [
+        [
+          {
+            "node": "Registrar incidencia",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar sin pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Costa_Rica"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {CalendarioLaboral,Factura,fechaUTC} from '../src/dominio.js';
+const c=new CalendarioLaboral([{date:'2026-12-25',global:true,types:['Public']},{date:'2027-01-01',global:true,types:['Public']}],[2026,2027]);
+test('Salta Navidad y fin de semana',()=>assert.equal(c.sumarDiasHabiles('2026-12-24',3),'2026-12-30'));
+test('Cruza de año y omite Año Nuevo',()=>assert.equal(c.sumarDiasHabiles('2026-12-30',3),'2027-01-05'));
+test('Rechaza fecha inexistente',()=>assert.throws(()=>fechaUTC('2026-02-30')));
+test('No vence durante su fecha de vencimiento',()=>{const f=new Factura({id:1,cliente:'A',fechaEmision:'2026-12-24',plazoDiasHabiles:3,monto:100,estado:'pendiente'});assert.equal(f.estaVencida(c,'2026-12-30'),false);assert.equal(f.estaVencida(c,'2026-12-31'),true);});
+test('Nunca calcula con un año sin calendario',()=>assert.throws(()=>new CalendarioLaboral([],[2026]).sumarDiasHabiles('2026-12-31',3)));
+test('Rechaza plazo cero y monto inválido',()=>{assert.throws(()=>c.sumarDiasHabiles('2026-12-24',0));assert.throws(()=>new Factura({id:1,cliente:'A',fechaEmision:'2026-12-24',plazoDiasHabiles:3,monto:-1}).validar());});
